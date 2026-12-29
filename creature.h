@@ -3,6 +3,7 @@
 
 #include "constant.h"
 #include "maze.h"
+#include <vector>
 
 
 class Creature {
@@ -14,6 +15,8 @@ public:
     y = yI * WALLSIZE;
     dx = 0;
     dy = 1;
+    visited.assign(MAZE_HEIGHT, std::vector<bool>(MAZE_WIDTH, false));
+    visited[yI][xI] = true;
   }
 
   int getXI() const { return xI; }
@@ -34,6 +37,14 @@ public:
     y += dy;
     xI = x / WALLSIZE;
     yI = y / WALLSIZE;
+    visited[yI][xI] = true;
+  }
+
+  // Fresh memory: forget every block already walked.
+  void clearMemory() {
+    for ( int i = 0; i < MAZE_HEIGHT; ++i )
+      for ( int j = 0; j < MAZE_WIDTH; ++j ) visited[i][j] = false;
+    visited[yI][xI] = true;
   }
 
   void setLevel(short lvl) { level = lvl;}
@@ -49,57 +60,29 @@ public:
   virtual void draw() {}
 
   void changeDireaction(){
-    bool OK = false;
-    //check if there any space
-    if( maze->wallID(yI - 1, xI) == 1 && 
-        maze->wallID(yI, xI + 1) == 1 && 
-        maze->wallID(yI + 1, xI) == 1 &&
-        maze->wallID(yI,xI - 1) == 1 ) {
-      dx = 0;
-      dy = 0;
-      direction = Direction::DOWN;
-      return;
+    // Open directions only; prefer blocks not yet walked, fall back to any open one.
+    const int ddy[4] = { -1, 0, 1, 0 };  // UP RIGHT DOWN LEFT
+    const int ddx[4] = { 0, 1, 0, -1 };
+    std::vector<int> fresh, used;
+    for( int d = 0; d < 4; d++ ) {
+      int ny = yI + ddy[d], nx = xI + ddx[d];
+      if ( ny < 0 || nx < 0 || ny >= MAZE_HEIGHT || nx >= MAZE_WIDTH ) continue;
+      if ( maze->wallID(ny, nx) == 1 ) continue;
+      if ( visited[ny][nx] ) used.push_back(d);
+      else fresh.push_back(d);
     }
 
-    do{
-      int randomDirection = rand() % 4;
-      direction = static_cast<Direction>(randomDirection);
-      switch (direction) {
-        case Direction::UP: 
-          if (maze->wallID(yI - 1, xI) != 1)  {
-            OK = true;
-            dx = 0;
-            dy = -1;
-            // printf("Up - (%d, %d) (%d, %d)\n", dx, dy, x, y);
-          }
-          break;
-        case Direction::RIGHT: 
-          if (maze->wallID(yI, xI + 1) != 1) {
-            OK = true;
-            dx = 1;
-            dy = 0;
-            // printf("Right - (%d, %d) (%d, %d)\n", dx, dy, x, y);
-          }
-          break;
-        case Direction::DOWN: 
-          if ( maze->wallID(yI + 1, xI) != 1) {
-            OK = true;
-            dx = 0;
-            dy = 1;
-            // printf("Down - (%d, %d) (%d, %d)\n", dx, dy, x, y);
-          }
-          break;
-        case Direction::LEFT: 
-          if ( maze->wallID(yI,xI - 1) != 1) {
-            OK = true;
-            dx = -1;
-            dy = 0;
-            // printf("Left - (%d, %d) (%d, %d)\n", dx, dy, x, y);
-          }
-          break;
-      }
-    }while( !OK );
+    std::vector<int> pick = fresh.empty() ? used : fresh;
+    if ( pick.empty() ) { dx = 0; dy = 0; direction = Direction::DOWN; return; }
+
+    int chosen = pick[rand() % pick.size()];
+    direction = static_cast<Direction>(chosen);
+    dx = ddx[chosen];
+    dy = ddy[chosen];
   }
+
+public:
+  const std::vector<std::vector<bool>> &getVisited() const { return visited; }
 
 protected:
   int xI, yI;
@@ -108,6 +91,7 @@ protected:
   int level; // level == 0 : death
   Direction direction;
   Maze * maze;
+  std::vector<std::vector<bool>> visited; // blocks this creature has already walked
 };
 
 #endif

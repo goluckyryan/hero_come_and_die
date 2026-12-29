@@ -225,6 +225,7 @@ void runGame() {
     if( hero.getLevel() == 0 && heroDeathTime > 1000 ){
       hero.setLevel(rand()%10 + 1);
       hero.setPosition(MAZE_WIDTH/2 , 0);
+      hero.clearMemory();  // a new hero starts with fresh memory
       heroDeathTime = 0;
       printf("New Hero comes, lvl = %d\n", hero.getLevel());
     }
