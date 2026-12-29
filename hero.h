@@ -1,6 +1,9 @@
 #ifndef HERO_H
 #define HERO_H
 
+#include <iostream>
+#include <string>
+
 #include "creature.h"
 
 class Hero : public Creature {
@@ -59,14 +62,19 @@ public:
     }
   }
 
-  // Auto-use: hero heals itself when HP drops below threshold.
+  // Auto-use: keep healing while HP is at or below the threshold.
   // Prefers potion (bigger heal) when available, falls back to herb.
+  // Loops until healed above the threshold or the inventory runs out, so a
+  // single low-HP frame does not leave the hero stuck at the threshold.
   void autoHeal() {
-    if (health > AUTO_HEAL_THRESHOLD * maxHealth / 100) return;
-    if (potionCount > 0) {
-      usePotion();
-    } else if (herbCount > 0) {
-      useHerb();
+    while (health <= AUTO_HEAL_THRESHOLD * maxHealth / 100) {
+      if (potionCount > 0) {
+        usePotion();
+      } else if (herbCount > 0) {
+        useHerb();
+      } else {
+        return; // out of items: stop, otherwise this spins forever
+      }
     }
   }
 

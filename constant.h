@@ -46,6 +46,6 @@ const int HERB_HEAL = 3;
 const int POTION_HEAL = 5;
 
 // Auto-use: hero heals itself when health drops below this fraction of max
-const int AUTO_HEAL_THRESHOLD = 3; // use item when HP <= 30% of max
+const int AUTO_HEAL_THRESHOLD = 30; // use item when HP <= 30% of max
 
 #endif
