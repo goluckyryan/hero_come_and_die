@@ -32,5 +32,17 @@ AppState gameState = MENU;
 int speedIndex = 0; // 0=Normal, 1=Double, 2=Triple
 const char* speedNames[3] = {"Normal", "Double", "Triple"};
 
+// Click outcomes
+enum ClickOutcome { MONSTER, FLOWER, BLANK, ITEM };
+
+// Item types
+enum ItemType { SWORD, ARMOR, GEM, HERB };
+
+// Hero base stats
+const int HERO_BASE_HP = 10;
+const int SWORD_ATTACK_BONUS = 2;
+const int ARMOR_HP_BONUS = 2;
+const int HERB_HEAL = 3;
+const int POTION_HEAL = 5;
 
 #endif

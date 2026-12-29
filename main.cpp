@@ -10,6 +10,16 @@
 #include "hero.h"
 #include "monster.h"
 
+// Item and flower structures
+struct Item {
+  int x, y;
+  ItemType type;
+};
+
+struct Flower {
+  int x, y;
+};
+
 //^###############################
 // Initialize SDL
 bool initSDL() {
@@ -139,6 +149,8 @@ void runGame() {
   maze->setWall(hero.getYI(), hero.getXI(), false);
 
   std::vector<Monster> mon;
+  std::vector<Item> items;
+  std::vector<Flower> flowers;
   int monCount = 0;
   for( int i = 0;  i < NMONSTER; i++ ){
     Monster haha(rand()%MAZE_WIDTH, rand()%MAZE_HEIGHT, i, 1, maze);
@@ -163,16 +175,41 @@ void runGame() {
         if (event.key.keysym.sym == SDL_SCANCODE_F1) speedIndex = 0;
         if (event.key.keysym.sym == SDL_SCANCODE_F2) speedIndex = 1;
         if (event.key.keysym.sym == SDL_SCANCODE_F3) speedIndex = 2;
+        if (event.key.keysym.sym == SDLK_h) hero.useHerb();
+        if (event.key.keysym.sym == SDLK_p) hero.usePotion();
       }
 
       std::pair<int, int> coor = maze->handleMouseClicks(event);
       if( coor.first != -1){
-        int lvl = rand() % 10 - 6 + coor.first / (MAZE_HEIGHT / 10);
-        if( lvl > 0 ){
-          Monster haha(coor.second, coor.first, monCount, lvl, maze);
-          monCount++;
-          mon.push_back(haha);
+        ClickOutcome outcome = maze->getClickOutcome();
+        int y = coor.first;
+        int x = coor.second;
+        
+        if (outcome == MONSTER) {
+          int lvl = rand() % 10 - 6 + coor.first / (MAZE_HEIGHT / 10);
+          if( lvl > 0 ){
+            Monster haha(coor.second, coor.first, monCount, lvl, maze);
+            monCount++;
+            mon.push_back(haha);
+          }
+        } else if (outcome == FLOWER) {
+          Flower f;
+          f.x = x;
+          f.y = y;
+          flowers.push_back(f);
+        } else if (outcome == ITEM) {
+          Item item;
+          item.x = x;
+          item.y = y;
+          // Random item type
+          int roll = rand() % 4;
+          if (roll == 0) item.type = SWORD;
+          else if (roll == 1) item.type = ARMOR;
+          else if (roll == 2) item.type = GEM;
+          else item.type = HERB;
+          items.push_back(item);
         }
+        // BLANK: nothing spawns
       }
     }
 
@@ -196,21 +233,62 @@ void runGame() {
 
     hero.move();
     maze->drawMaze();
+    
+    // Draw items
+    for (int i = 0; i < (int) items.size(); i++) {
+      SDL_SetRenderDrawColor(renderer, 255, 255, 255, 255); // white for sword
+      if (items[i].type == ARMOR) SDL_SetRenderDrawColor(renderer, 128, 128, 128, 255); // gray
+      else if (items[i].type == GEM) SDL_SetRenderDrawColor(renderer, 0, 255, 255, 255); // cyan
+      else if (items[i].type == HERB) SDL_SetRenderDrawColor(renderer, 255, 0, 255, 255); // magenta
+      SDL_Rect itemRect = { items[i].x * WALLSIZE, items[i].y * WALLSIZE, WALLSIZE, WALLSIZE };
+      SDL_RenderFillRect(renderer, &itemRect);
+    }
+    
+    // Draw flowers
+    for (int i = 0; i < (int) flowers.size(); i++) {
+      SDL_SetRenderDrawColor(renderer, 0, 255, 0, 255); // green
+      SDL_Rect flowerRect = { flowers[i].x * WALLSIZE, flowers[i].y * WALLSIZE, WALLSIZE, WALLSIZE };
+      SDL_RenderFillRect(renderer, &flowerRect);
+    }
+    
     hero.draw();
     for( int i = 0; i < (int) mon.size(); i++) {
       mon[i].move();
       mon[i].checkLifetime();
       mon[i].draw();
 
+      // Check if monster picks up item or flower
+      for (int j = 0; j < (int) items.size(); j++) {
+        if (mon[i].getXI() == items[j].x && mon[i].getYI() == items[j].y) {
+          // Monsters don't pick up items (only hero can)
+          // Items stay on the ground
+        }
+      }
+      
+      for (int j = 0; j < (int) flowers.size(); j++) {
+        if (mon[i].getXI() == flowers[j].x && mon[i].getYI() == flowers[j].y) {
+          // Monsters don't pick up flowers
+        }
+      }
+
       if( mon[i].getXI() == hero.getXI() && mon[i].getYI() == hero.getYI() ){
         printf("mon-%d (%d) catches hero (%d)\n", i, mon[i].getLevel(), hero.getLevel());
-        if( hero.getLevel() >= mon[i].getLevel() ){
+        // HP-based combat
+        int heroPower = hero.getAttackPower();
+        int monPower = mon[i].getLevel();
+        int heroDefense = hero.getDefense();
+        
+        if( heroPower >= monPower ){
           hero.addLevel( +1 );
           mon[i].lowerLevel();
-          printf("hero win -> level %d\n", hero.getLevel());
+          int damage = monPower - heroDefense;
+          if (damage > 0) hero.takeDamage(damage);
+          printf("hero win -> level %d, took %d damage\n", hero.getLevel(), damage);
         }else{
           hero.lowerLevel();
-          printf("hero defeated -> level %d\n", hero.getLevel());
+          int damage = heroPower - heroDefense;
+          if (damage > 0) hero.takeDamage(damage);
+          printf("hero defeated -> level %d, took %d damage\n", hero.getLevel(), damage);
         }
       }
 
@@ -232,6 +310,38 @@ void runGame() {
       }
     }
 
+    // Check if hero picks up items and flowers
+    for (int i = 0; i < (int) items.size(); i++) {
+      if (hero.getXI() == items[i].x && hero.getYI() == items[i].y) {
+        if (hero.getLevel() > 5) { // Only level > 5 can use items
+          if (items[i].type == SWORD) {
+            hero.addSword();
+            printf("hero picked up sword (total: %d)\n", hero.getSwordCount());
+          } else if (items[i].type == ARMOR) {
+            hero.addArmor();
+            printf("hero picked up armor (total: %d)\n", hero.getArmorCount());
+          } else if (items[i].type == GEM) {
+            hero.addGem();
+            printf("hero picked up gem\n");
+          } else if (items[i].type == HERB) {
+            hero.addHerb();
+            printf("hero picked up herb (total: %d)\n", hero.getHerbCount());
+          }
+          items.erase(items.begin() + i);
+          i--; // Adjust index after erase
+        }
+      }
+    }
+    
+    for (int i = 0; i < (int) flowers.size(); i++) {
+      if (hero.getXI() == flowers[i].x && hero.getYI() == flowers[i].y) {
+        hero.addHerb();
+        printf("hero picked up flower/herb (total: %d)\n", hero.getHerbCount());
+        flowers.erase(flowers.begin() + i);
+        i--; // Adjust index after erase
+      }
+    }
+
     // Remove dead monsters (erase-erase idiom avoids skipping elements)
     for( auto it = mon.begin(); it != mon.end(); ) {
       if( it->getLevel() == 0 ) it = mon.erase(it);
@@ -243,6 +353,13 @@ void runGame() {
     char speedText[64];
     snprintf(speedText, sizeof(speedText), "Speed: %s (F1/F2/F3)", speedNames[speedIndex]);
     drawText(speedText, 10, MAZE_HEIGHT * WALLSIZE - 30, speedColor);
+
+    // Draw hero inventory
+    char inventoryText[128];
+    snprintf(inventoryText, sizeof(inventoryText), "HP: %d/%d  Herbs: %d  Potions: %d  Swords: %d  Armor: %d",
+             hero.getHealth(), hero.getMaxHealth(), hero.getHerbCount(), hero.getPotionCount(),
+             hero.getSwordCount(), hero.getArmorCount());
+    drawText(inventoryText, 10, MAZE_HEIGHT * WALLSIZE - 60, speedColor);
 
     SDL_RenderPresent(renderer);
   }

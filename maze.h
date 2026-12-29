@@ -59,11 +59,26 @@ public:
 
       if (x >= 0 && x < MAZE_WIDTH && y >= 0 && y < MAZE_HEIGHT && maze[y][x]) {
         maze[y][x] = 0;
+        
+        // Roll for click outcome
+        int roll = rand() % 100;
+        if (roll < 10) {
+          clickOutcome = BLANK;
+        } else if (roll < 30) {
+          clickOutcome = FLOWER;
+        } else if (roll < 60) {
+          clickOutcome = ITEM;
+        } else {
+          clickOutcome = MONSTER;
+        }
+        
         return {y,x};
       }
     }
     return {-1,-1};
   }
+
+  ClickOutcome getClickOutcome() const { return clickOutcome; }
 
   short wallID(int y, int x) const {
     if( y >= 0 && x >= 0 && y < height && x < width ) return maze[y][x];
@@ -76,6 +91,7 @@ public:
 private:
   int width, height;
   short** maze;
+  ClickOutcome clickOutcome = MONSTER;
 };
 
 #endif
