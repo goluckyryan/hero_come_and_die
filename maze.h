@@ -15,8 +15,8 @@ public:
       }
     }
 
-    // Clear 30% of cells randomly
-    const int target = (int)(width * height * frac);
+    // Clear 25% of cells randomly
+    const int target = (int)(width * height * 0.25f);
     int cleared = 0;
     while (cleared < target) {
       int rx = rand() % width, ry = rand() % height;
@@ -45,49 +45,66 @@ public:
     int dy[] = {-1, 1, 0, 0};
     int dir = 0;  // current direction index
     int straightCount = 0;
-    int maxSteps = target;  // clear at most as many cells as were scattered
+    int walkerCleared = 0;  // count cells cleared by walker
+    int walkerTarget = (int)(width * height * 0.25f);  // walker clears up to 25% of cells
+    int maxSteps = walkerTarget * 4;  // generous cap; loop exits early when walkerCleared reaches target
     
-    for (int step = 0; step < maxSteps; ++step) {
-      // Find unvisited neighbors
-      std::vector<int> possibleDirs;
+    for (int step = 0; step < maxSteps && walkerCleared < walkerTarget; ++step) {
+      // Find unvisited neighbors, prefer unvisited over clearing new walls
+      std::vector<int> unvisitedDirs;
+      std::vector<int> wallDirs;
       for (int d = 0; d < 4; ++d) {
         int nx = cx + dx[d], ny = cy + dy[d];
         if (nx >= 0 && nx < width && ny >= 0 && ny < height && !visited[ny][nx]) {
-          possibleDirs.push_back(d);
+          unvisitedDirs.push_back(d);
+          if (maze[ny][nx] == 1) wallDirs.push_back(d);
         }
       }
       
-      if (possibleDirs.empty()) {
-        // Stuck — teleport to random visited cell
+      if (unvisitedDirs.empty()) {
+        // Stuck — teleport to random unvisited cell, preferring cells adjacent to roads
         int attempts = 0;
+        int newX, newY;
         do {
-          cx = rand() % width;
-          cy = rand() % height;
+          newX = rand() % width;
+          newY = rand() % height;
           attempts++;
-        } while (!visited[cy][cx] && attempts < 100);
-        if (!visited[cy][cx]) continue;  // couldn't find visited cell
+          // Prefer unvisited cells that are next to a road
+          if (visited[newY][newX]) continue;
+          int hasRoadNeighbor = 0;
+          for (int d = 0; d < 4; ++d) {
+            int nx = newX + dx[d], ny = newY + dy[d];
+            if (nx >= 0 && nx < width && ny >= 0 && ny < height && maze[ny][nx] == 0) {
+              hasRoadNeighbor = 1;
+              break;
+            }
+          }
+          if (hasRoadNeighbor) break;
+        } while (attempts < 300);
+        if (visited[newY][newX]) continue;  // couldn't find good cell
+        cx = newX;
+        cy = newY;
         straightCount = 0;
+        dir = 0;
         continue;
       }
       
       // Apply min-5-straight rule: if we've gone straight 5+ times, force a turn
       int chosenDir;
       if (straightCount >= 5) {
-        // Pick a direction that's not the current one
+        // Pick a direction that's not the current one, prefer unvisited
         std::vector<int> turnDirs;
-        for (int d : possibleDirs) {
-          if (d != dir) turnDirs.push_back(d);
-        }
+        for (int d : unvisitedDirs) if (d != dir) turnDirs.push_back(d);
         if (turnDirs.empty()) {
-          chosenDir = possibleDirs[rand() % possibleDirs.size()];
+          chosenDir = unvisitedDirs[rand() % unvisitedDirs.size()];
         } else {
           chosenDir = turnDirs[rand() % turnDirs.size()];
         }
         straightCount = 0;
       } else {
-        // Prefer current direction if possible
+        // Prefer current direction if possible, prefer unvisited
         bool currentDirAvailable = false;
-        for (int d : possibleDirs) {
+        for (int d : unvisitedDirs) {
           if (d == dir) {
             currentDirAvailable = true;
             chosenDir = d;
@@ -95,7 +112,7 @@ public:
           }
         }
         if (!currentDirAvailable) {
-          chosenDir = possibleDirs[rand() % possibleDirs.size()];
+          chosenDir = unvisitedDirs[rand() % unvisitedDirs.size()];
           straightCount = 0;
         } else {
           straightCount++;
@@ -108,6 +125,7 @@ public:
       
       if (maze[cy][cx] == 1) {
         maze[cy][cx] = 0;  // clear wall
+        walkerCleared++;
       }
       visited[cy][cx] = true;
     }
