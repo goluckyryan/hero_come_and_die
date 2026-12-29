@@ -25,6 +25,96 @@ public:
         cleared++;
       }
     }
+
+    // Walker: starts at hero spawn, clears walls to connect scattered areas
+    // Does NOT overwrite the scatter — only clears cells that are still walls
+    // Uses min-5-straight rule and remembers visited cells
+    int cx = width / 2, cy = 0;  // hero spawn position
+    if (maze[cy][cx] == 1) maze[cy][cx] = 0;  // ensure spawn is open
+    
+    bool** visited = new bool*[height];
+    for (int i = 0; i < height; ++i) {
+      visited[i] = new bool[width];
+      for (int j = 0; j < width; ++j) {
+        visited[i][j] = false;
+      }
+    }
+    visited[cy][cx] = true;
+    
+    int dx[] = {0, 0, -1, 1};  // up, down, left, right
+    int dy[] = {-1, 1, 0, 0};
+    int dir = 0;  // current direction index
+    int straightCount = 0;
+    int maxSteps = target;  // clear at most as many cells as were scattered
+    
+    for (int step = 0; step < maxSteps; ++step) {
+      // Find unvisited neighbors
+      std::vector<int> possibleDirs;
+      for (int d = 0; d < 4; ++d) {
+        int nx = cx + dx[d], ny = cy + dy[d];
+        if (nx >= 0 && nx < width && ny >= 0 && ny < height && !visited[ny][nx]) {
+          possibleDirs.push_back(d);
+        }
+      }
+      
+      if (possibleDirs.empty()) {
+        // Stuck — teleport to random visited cell
+        int attempts = 0;
+        do {
+          cx = rand() % width;
+          cy = rand() % height;
+          attempts++;
+        } while (!visited[cy][cx] && attempts < 100);
+        if (!visited[cy][cx]) continue;  // couldn't find visited cell
+        straightCount = 0;
+        continue;
+      }
+      
+      // Apply min-5-straight rule: if we've gone straight 5+ times, force a turn
+      int chosenDir;
+      if (straightCount >= 5) {
+        // Pick a direction that's not the current one
+        std::vector<int> turnDirs;
+        for (int d : possibleDirs) {
+          if (d != dir) turnDirs.push_back(d);
+        }
+        if (turnDirs.empty()) {
+          chosenDir = possibleDirs[rand() % possibleDirs.size()];
+        } else {
+          chosenDir = turnDirs[rand() % turnDirs.size()];
+        }
+        straightCount = 0;
+      } else {
+        // Prefer current direction if possible
+        bool currentDirAvailable = false;
+        for (int d : possibleDirs) {
+          if (d == dir) {
+            currentDirAvailable = true;
+            chosenDir = d;
+            break;
+          }
+        }
+        if (!currentDirAvailable) {
+          chosenDir = possibleDirs[rand() % possibleDirs.size()];
+          straightCount = 0;
+        } else {
+          straightCount++;
+        }
+      }
+      
+      dir = chosenDir;
+      cx += dx[chosenDir];
+      cy += dy[chosenDir];
+      
+      if (maze[cy][cx] == 1) {
+        maze[cy][cx] = 0;  // clear wall
+      }
+      visited[cy][cx] = true;
+    }
+    
+    // Clean up visited array
+    for (int i = 0; i < height; ++i) delete[] visited[i];
+    delete[] visited;
   }
 
   ~Maze() {
