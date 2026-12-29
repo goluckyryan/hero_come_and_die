@@ -17,7 +17,6 @@ public:
     int numRoads = MAZE_HEIGHT * MAZE_WIDTH * frac;
 
     // Randomly create paths
-    srand(time(nullptr));
     while (numRoads > 0) {
       int i = rand() % MAZE_HEIGHT;
       int j = rand() % MAZE_WIDTH;
@@ -67,7 +66,7 @@ public:
   }
 
   short wallID(int y, int x) const {
-    if( y >= 0 && x >= 0 && y < MAZE_HEIGHT - 1 && x < MAZE_WIDTH -1 ) return maze[y][x];
+    if( y >= 0 && x >= 0 && y < height && x < width ) return maze[y][x];
     return 1;
   }
 

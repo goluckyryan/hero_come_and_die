@@ -150,9 +150,12 @@ int main() {
           }
         }
       }
+    }
 
-      if( mon[i].getLevel() == 0 ) mon.erase(mon.begin() + i);
-
+    // Remove dead monsters (erase-erase idiom avoids skipping elements)
+    for( auto it = mon.begin(); it != mon.end(); ) {
+      if( it->getLevel() == 0 ) it = mon.erase(it);
+      else ++it;
     }
 
     SDL_RenderPresent(renderer);  
@@ -160,6 +163,7 @@ int main() {
 
   SDL_DestroyRenderer(renderer);
   SDL_DestroyWindow(window);
+  TTF_Quit();
   SDL_Quit();
 
   delete maze;
