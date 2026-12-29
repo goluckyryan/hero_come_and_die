@@ -55,17 +55,83 @@ bool loadFont(const char* fontPath, int fontSize) {
 }
 
 //^####################################
-int main() {
-  if (!initSDL() || !createWindowAndRenderer()) {
-    return 1;
+void drawText(const char* text, int x, int y, SDL_Color color) {
+  SDL_Surface* textSurface = TTF_RenderText_Solid(font, text, color);
+  if (textSurface == nullptr) return;
+
+  SDL_Texture* textTexture = SDL_CreateTextureFromSurface(renderer, textSurface);
+  SDL_FreeSurface(textSurface);
+  if (textTexture == nullptr) return;
+
+  SDL_Rect textRect = { x, y, textSurface->w, textSurface->h };
+  SDL_RenderCopy(renderer, textTexture, NULL, &textRect);
+  SDL_DestroyTexture(textTexture);
+}
+
+void runMenu() {
+  int selected = 0; // 0 = New Game, 1 = Exit
+  const char* options[] = { "New Game", "Exit" };
+  bool running = true;
+
+  while (running) {
+    SDL_Event event;
+    while (SDL_PollEvent(&event)) {
+      if (event.type == SDL_QUIT) {
+        running = false;
+        gameState = MENU;
+        return;
+      }
+      if (event.type == SDL_KEYDOWN) {
+        if (event.key.keysym.sym == SDLK_UP || event.key.keysym.sym == SDLK_w) {
+          selected = (selected - 1 + 2) % 2;
+        }
+        if (event.key.keysym.sym == SDLK_DOWN || event.key.keysym.sym == SDLK_s) {
+          selected = (selected + 1) % 2;
+        }
+        if (event.key.keysym.sym == SDLK_RETURN || event.key.keysym.sym == SDLK_SPACE) {
+          if (selected == 0) {
+            gameState = GAME;
+            running = false;
+          } else {
+            running = false;
+            gameState = MENU;
+            return;
+          }
+        }
+        if (event.key.keysym.sym == SDLK_ESCAPE || event.key.keysym.sym == SDLK_q) {
+          running = false;
+          gameState = MENU;
+          return;
+        }
+      }
+    }
+
+    // Draw menu
+    SDL_SetRenderDrawColor(renderer, 0, 0, 0, 255);
+    SDL_RenderClear(renderer);
+
+    SDL_Color titleColor = { 255, 255, 255 };
+    drawText("Hero Come and Die", MAZE_WIDTH * WALLSIZE / 2 - 100, 50, titleColor);
+
+    SDL_Color selectedColor = { 255, 255, 0 };
+    SDL_Color normalColor = { 200, 200, 200 };
+
+    for (int i = 0; i < 2; i++) {
+      SDL_Color color = (i == selected) ? selectedColor : normalColor;
+      drawText(options[i], MAZE_WIDTH * WALLSIZE / 2 - 50, 150 + i * 50, color);
+    }
+
+    SDL_Color helpColor = { 150, 150, 150 };
+    drawText("Use arrow keys or W/S to select", 50, MAZE_HEIGHT * WALLSIZE - 100, helpColor);
+    drawText("Press ENTER or SPACE to confirm", 50, MAZE_HEIGHT * WALLSIZE - 70, helpColor);
+    drawText("Press ESC or Q to exit", 50, MAZE_HEIGHT * WALLSIZE - 40, helpColor);
+
+    SDL_RenderPresent(renderer);
+    SDL_Delay(100);
   }
+}
 
-  if (!initTTF() || !loadFont("UbuntuMono-B.ttf", WALLSIZE)) {
-    return 1;
-  }
-
-  srand(time(0));
-
+void runGame() {
   Maze * maze = new Maze(MAZE_WIDTH, MAZE_HEIGHT, MAZE_FRAC);
 
   int heroDeathTime = 0;
@@ -81,13 +147,17 @@ int main() {
     maze->setWall(mon[i].getYI(), mon[i].getXI(), false);
   }
 
-  //^===================================
   bool running = true;
   while (running) {
     SDL_Event event;
     while (SDL_PollEvent(&event)) {
       if (event.type == SDL_QUIT) {
         running = false;
+      }
+      if (event.type == SDL_KEYDOWN && event.key.keysym.sym == SDLK_ESCAPE) {
+        running = false;
+        gameState = MENU;
+        break;
       }
 
       std::pair<int, int> coor = maze->handleMouseClicks(event);
@@ -100,7 +170,9 @@ int main() {
         }
       }
     }
-    
+
+    if (!running) break;
+
     SDL_Delay(5);
 
     // another hero
@@ -135,7 +207,6 @@ int main() {
 
       for( int j = 0; j < i; j++) {
         if( mon[i].getXI() == mon[j].getXI() && mon[i].getYI() == mon[j].getYI() ){
-          // if( mon[j].getLevel() == 0 ) continue;
           printf("mon-%d (%d) meet mon-%d (%d)\n", i, mon[i].getLevel(), j, mon[j].getLevel());
           if( mon[j].getLevel() >= mon[i].getLevel() ){
             mon[j].addLevel(+1);
@@ -158,16 +229,35 @@ int main() {
       else ++it;
     }
 
-    SDL_RenderPresent(renderer);  
+    SDL_RenderPresent(renderer);
+  }
+
+  delete maze;
+}
+
+int main() {
+  if (!initSDL() || !createWindowAndRenderer()) {
+    return 1;
+  }
+
+  if (!initTTF() || !loadFont("UbuntuMono-B.ttf", WALLSIZE)) {
+    return 1;
+  }
+
+  srand(time(0));
+
+  while (gameState == MENU) {
+    runMenu();
+  }
+
+  if (gameState == GAME) {
+    runGame();
   }
 
   SDL_DestroyRenderer(renderer);
   SDL_DestroyWindow(window);
   TTF_Quit();
   SDL_Quit();
-
-  delete maze;
-
 
   return 0;
 }

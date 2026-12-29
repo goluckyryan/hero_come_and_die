@@ -28,7 +28,7 @@ public:
   }
 
   void move() {
-    if( level == 0 ) return;
+    if( level <= 0 ) return;
     if( x % WALLSIZE == 0 && y % WALLSIZE == 0 ) changeDireaction();
     x += dx;
     y += dy;
@@ -40,7 +40,7 @@ public:
   void addLevel(short lvl) { level += lvl;}
   void lowerLevel() { 
     level -= 1;
-    if( level == 0 ) {
+    if( level <= 0 ) {
       x = -100;
       y = -100;
     }

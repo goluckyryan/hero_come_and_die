@@ -25,5 +25,8 @@ enum Direction{
   LEFT
 };
 
+enum AppState { MENU, GAME };
+AppState gameState = MENU;
+
 
 #endif
