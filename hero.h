@@ -11,13 +11,13 @@ public:
 
   void lowerLevel() { 
     Creature::lowerLevel();
-    if( level == 0 ) {
+    if( level <= 0 ) {
       printf("hero death\n");
     }
   }
 
   void draw() {
-    if( level == 0 ) return;
+    if( level <= 0 ) return;
     SDL_SetRenderDrawColor(renderer, 255, 0, 0, 255);
     SDL_Rect hero = { x , y , WALLSIZE, WALLSIZE };
     SDL_RenderFillRect(renderer, &hero);

@@ -6,7 +6,7 @@
 
 // Maze dimensions
 const int MAZE_WIDTH = 70;
-const int MAZE_HEIGHT = 70;
+const int MAZE_HEIGHT = 40;
 const float MAZE_FRAC = 0.3; // 1 = all space
 
 const int WALLSIZE = 20;

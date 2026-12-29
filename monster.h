@@ -16,7 +16,7 @@ public:
 
   void lowerLevel() { 
     Creature::lowerLevel();
-    if( level == 0 ) {
+    if( level <= 0 ) {
       printf("monster-%d dead\n", ID);
     }
   }
@@ -32,7 +32,7 @@ public:
   }
 
   void draw() {
-    if (level == 0 ) return;
+    if (level < 1 ) return;
     SDL_SetRenderDrawColor(renderer, 0, 0, 255 , 255);
     SDL_Rect Monster = { x , y , WALLSIZE, WALLSIZE };
     SDL_RenderFillRect(renderer, &Monster);

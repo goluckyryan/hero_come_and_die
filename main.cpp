@@ -151,7 +151,7 @@ int main() {
         }
       }
 
-      if( mon[i].getLevel() == 0 ) mon.erase(mon.begin() + i);
+      if( mon[i].getLevel() < 1 ) mon.erase(mon.begin() + i);
 
     }
 
