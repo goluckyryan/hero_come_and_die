@@ -46,7 +46,7 @@ public:
     int dir = 0;  // current direction index
     int straightCount = 0;
     int walkerCleared = 0;  // count cells cleared by walker
-    int walkerTarget = (int)(width * height * 0.25f);  // walker clears up to 25% of cells
+    int walkerTarget = (int)(width * height * 0.2f);  // walker clears up to 20% of cells
     int maxSteps = walkerTarget * 4;  // generous cap; loop exits early when walkerCleared reaches target
     
     for (int step = 0; step < maxSteps && walkerCleared < walkerTarget; ++step) {
