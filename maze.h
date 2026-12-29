@@ -15,54 +15,70 @@ public:
       }
     }
 
-    // Recursive backtracker on a logical grid: logical cell (lx,ly) maps to
-    // physical (2*lx, 2*ly); walls occupy the odd coordinates between them.
-    // Uses an explicit stack so deep mazes can't overflow the call stack.
-    int lw = width / 2, lh = height / 2;
-    std::vector<std::pair<int,int> > stack;
-    std::vector<std::vector<bool> > visited(lh, std::vector<bool>(lw, false));
-
-    int sx = rand() % lw, sy = rand() % lh;
-    stack.push_back(std::make_pair(sx, sy));
-    visited[sy][sx] = true;
-    maze[2*sy][2*sx] = 0;
-
+    // Random-walk generator ("virtual guy"). A walker starts at the hero
+    // spawn point and randomly wanders through open cells, clearing every
+    // wall it steps on. Because it can only traverse roads, everything it
+    // clears is reachable from the start. We run it until the cleared area
+    // reaches the requested fill fraction, then stop.
+    //
+    // Bias: prefer stepping onto wall (uncleared) cells over already-cleared
+    // ones. This prevents the walker from clustering near spawn and leaves
+    // distant regions reachable.
+    const int target = (int)(width * height * frac);
     const int dxs[4] = { 1, -1, 0, 0 };
     const int dys[4] = { 0, 0, 1, -1 };
 
-    while (!stack.empty()) {
-      int cx = stack.back().first;
-      int cy = stack.back().second;
+    int cx = width / 2, cy = 0;          // hero spawn: center-top
+    maze[cy][cx] = 0;
+    int cleared = 1;
 
-      std::vector<std::pair<int,int> > nbrs;
+    // Safety cap: 500x the target steps so a stuck walker can't hang forever.
+    int steps = 0, maxSteps = target * 500;
+    int stepsSinceProgress = 0;
+    while (cleared < target && steps < maxSteps) {
+      steps++;
+
+      // If the walker has wandered 200 steps without clearing a new cell,
+      // teleport it to a random cleared cell to prevent starvation of
+      // distant regions. Keeps it a single "virtual guy" but well-connected.
+      if (stepsSinceProgress > 200) {
+        // Pick a random road cell as the new starting point.
+        int tries = 0;
+        while (tries < 100) {
+          int rx = rand() % width, ry = rand() % height;
+          if (maze[ry][rx] == 0) { cx = rx; cy = ry; break; }
+          tries++;
+        }
+        stepsSinceProgress = 0;
+      }
+
+      // Collect valid neighbors, weighted toward wall cells.
+      std::vector<std::pair<int,int> > wallNbrs, roadNbrs;
       for (int d = 0; d < 4; d++) {
         int nx = cx + dxs[d], ny = cy + dys[d];
-        if (nx >= 0 && nx < lw && ny >= 0 && ny < lh && !visited[ny][nx])
-          nbrs.push_back(std::make_pair(nx, ny));
+        if (nx < 0 || nx >= width || ny < 0 || ny >= height) continue;
+        if (maze[ny][nx] == 1) wallNbrs.push_back({nx, ny});
+        else                   roadNbrs.push_back({nx, ny});
       }
 
-      if (!nbrs.empty()) {
-        std::pair<int,int> next = nbrs[rand() % nbrs.size()];
-        int nx = next.first, ny = next.second;
-        // Carve the wall cell between the two logical cells.
-        maze[cy + ny][cx + nx] = 0;
-        maze[2*ny][2*nx] = 0;
-        visited[ny][nx] = true;
-        stack.push_back(next);
+      // 80% chance to step toward a wall (if any), 20% toward a road.
+      std::pair<int,int> next;
+      if (!wallNbrs.empty() && (rand() % 5 != 0))
+        next = wallNbrs[rand() % wallNbrs.size()];
+      else if (!roadNbrs.empty())
+        next = roadNbrs[rand() % roadNbrs.size()];
+      else if (!wallNbrs.empty())
+        next = wallNbrs[rand() % wallNbrs.size()];
+      else
+        continue; // fully surrounded by out-of-bounds (impossible in practice)
+
+      cx = next.first; cy = next.second;
+      if (maze[cy][cx] == 1) {
+        maze[cy][cx] = 0;
+        cleared++;
+        stepsSinceProgress = 0;
       } else {
-        stack.pop_back();
-      }
-    }
-
-    // Remove ~10% of the remaining walls to create loops. Pure backtracker
-    // mazes are too linear; loops make the maze more playable.
-    int extraWalls = (width * height) / 10;
-    while (extraWalls > 0) {
-      int i = rand() % height;
-      int j = rand() % width;
-      if (maze[i][j] == 1) {
-        maze[i][j] = 0;
-        extraWalls--;
+        stepsSinceProgress++;
       }
     }
   }
