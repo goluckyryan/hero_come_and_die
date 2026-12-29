@@ -21,11 +21,14 @@ public:
   int getLevel() const { return level; }
 
   void setPosition(int xI, int yI){
+    this->xI = xI;
+    this->yI = yI;
     x = xI * WALLSIZE;
     y = yI * WALLSIZE;
   }
 
   void move() {
+    if( level == 0 ) return;
     if( x % WALLSIZE == 0 && y % WALLSIZE == 0 ) changeDireaction();
     x += dx;
     y += dy;
