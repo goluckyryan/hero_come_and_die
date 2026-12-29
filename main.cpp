@@ -175,8 +175,6 @@ void runGame() {
         if (event.key.keysym.sym == SDL_SCANCODE_F1) speedIndex = 0;
         if (event.key.keysym.sym == SDL_SCANCODE_F2) speedIndex = 1;
         if (event.key.keysym.sym == SDL_SCANCODE_F3) speedIndex = 2;
-        if (event.key.keysym.sym == SDLK_h) hero.useHerb();
-        if (event.key.keysym.sym == SDLK_p) hero.usePotion();
       }
 
       std::pair<int, int> coor = maze->handleMouseClicks(event);
@@ -232,6 +230,7 @@ void runGame() {
     }
 
     hero.move();
+    hero.autoHeal(); // hero heals itself automatically when low on HP
     maze->drawMaze();
     
     // Draw items
@@ -360,6 +359,11 @@ void runGame() {
              hero.getHealth(), hero.getMaxHealth(), hero.getHerbCount(), hero.getPotionCount(),
              hero.getSwordCount(), hero.getArmorCount());
     drawText(inventoryText, 10, MAZE_HEIGHT * WALLSIZE - 60, speedColor);
+
+    // Auto-heal notice
+    if (hero.getHealth() <= AUTO_HEAL_THRESHOLD * hero.getMaxHealth() / 100) {
+      drawText("Auto-heal active", 10, MAZE_HEIGHT * WALLSIZE - 90, { 255, 255, 0 });
+    }
 
     SDL_RenderPresent(renderer);
   }

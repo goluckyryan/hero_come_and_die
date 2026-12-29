@@ -59,6 +59,17 @@ public:
     }
   }
 
+  // Auto-use: hero heals itself when HP drops below threshold.
+  // Prefers potion (bigger heal) when available, falls back to herb.
+  void autoHeal() {
+    if (health > AUTO_HEAL_THRESHOLD * maxHealth / 100) return;
+    if (potionCount > 0) {
+      usePotion();
+    } else if (herbCount > 0) {
+      useHerb();
+    }
+  }
+
   int getAttackPower() const {
     return level + (swordCount * SWORD_ATTACK_BONUS);
   }
