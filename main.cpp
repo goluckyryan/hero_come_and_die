@@ -159,6 +159,11 @@ void runGame() {
         gameState = MENU;
         break;
       }
+      if (event.type == SDL_KEYDOWN) {
+        if (event.key.keysym.sym == SDL_SCANCODE_F1) speedIndex = 0;
+        if (event.key.keysym.sym == SDL_SCANCODE_F2) speedIndex = 1;
+        if (event.key.keysym.sym == SDL_SCANCODE_F3) speedIndex = 2;
+      }
 
       std::pair<int, int> coor = maze->handleMouseClicks(event);
       if( coor.first != -1){
@@ -173,7 +178,11 @@ void runGame() {
 
     if (!running) break;
 
-    SDL_Delay(5);
+    // Speed control: F1=Normal, F2=Double, F3=Triple
+    int speedMultiplier = (speedIndex == 0) ? 1 : (speedIndex == 1) ? 2 : 3;
+    int moveDelay = 5 / speedMultiplier; // Base delay 5ms, divided by speed
+
+    SDL_Delay(moveDelay);
 
     // another hero
     if( hero.getLevel() == 0 ) heroDeathTime += 5;
@@ -228,6 +237,12 @@ void runGame() {
       if( it->getLevel() == 0 ) it = mon.erase(it);
       else ++it;
     }
+
+    // Draw speed indicator in lower left corner
+    SDL_Color speedColor = { 255, 255, 255 };
+    char speedText[64];
+    snprintf(speedText, sizeof(speedText), "Speed: %s (F1/F2/F3)", speedNames[speedIndex]);
+    drawText(speedText, 10, MAZE_HEIGHT * WALLSIZE - 30, speedColor);
 
     SDL_RenderPresent(renderer);
   }

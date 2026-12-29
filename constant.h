@@ -28,5 +28,9 @@ enum Direction{
 enum AppState { MENU, GAME };
 AppState gameState = MENU;
 
+// Speed control
+int speedIndex = 0; // 0=Normal, 1=Double, 2=Triple
+const char* speedNames[3] = {"Normal", "Double", "Triple"};
+
 
 #endif
