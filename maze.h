@@ -15,8 +15,8 @@ public:
       }
     }
 
-    // Clear 25% of cells randomly
-    const int target = (int)(width * height * 0.25f);
+    // Clear 20% of cells randomly
+    const int target = (int)(width * height * 0.2f);
     int cleared = 0;
     while (cleared < target) {
       int rx = rand() % width, ry = rand() % height;
