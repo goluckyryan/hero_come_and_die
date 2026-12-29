@@ -15,70 +15,91 @@ public:
       }
     }
 
-    // Random-walk generator ("virtual guy"). A walker starts at the hero
-    // spawn point and randomly wanders through open cells, clearing every
-    // wall it steps on. Because it can only traverse roads, everything it
-    // clears is reachable from the start. We run it until the cleared area
-    // reaches the requested fill fraction, then stop.
-    //
-    // Bias: prefer stepping onto wall (uncleared) cells over already-cleared
-    // ones. This prevents the walker from clustering near spawn and leaves
-    // distant regions reachable.
+    // Single-stage generator:
+    // Virtual guy walks with minimum 5-block straight run before turning.
+    // Starts at hero spawn, clears walls as it walks. Guaranteed connectivity.
     const int target = (int)(width * height * frac);
+
     const int dxs[4] = { 1, -1, 0, 0 };
     const int dys[4] = { 0, 0, 1, -1 };
+    const int minStraight = 5;  // minimum blocks before turning
 
     int cx = width / 2, cy = 0;          // hero spawn: center-top
     maze[cy][cx] = 0;
     int cleared = 1;
 
-    // Safety cap: 500x the target steps so a stuck walker can't hang forever.
-    int steps = 0, maxSteps = target * 500;
-    int stepsSinceProgress = 0;
+    int currentDir = -1;  // -1 = no direction yet
+    int straightCount = 0;
+    int steps = 0, maxSteps = target * 100;
+
     while (cleared < target && steps < maxSteps) {
       steps++;
 
-      // If the walker has wandered 200 steps without clearing a new cell,
-      // teleport it to a random cleared cell to prevent starvation of
-      // distant regions. Keeps it a single "virtual guy" but well-connected.
-      if (stepsSinceProgress > 200) {
-        // Pick a random road cell as the new starting point.
+      // Teleport if stuck for too long
+      if (straightCount > 100) {
         int tries = 0;
         while (tries < 100) {
           int rx = rand() % width, ry = rand() % height;
           if (maze[ry][rx] == 0) { cx = rx; cy = ry; break; }
           tries++;
         }
-        stepsSinceProgress = 0;
+        straightCount = 0;
+        currentDir = -1;
       }
 
-      // Collect valid neighbors, weighted toward wall cells.
-      std::vector<std::pair<int,int> > wallNbrs, roadNbrs;
+      // Collect valid neighbors
+      std::vector<int> validDirs;
       for (int d = 0; d < 4; d++) {
         int nx = cx + dxs[d], ny = cy + dys[d];
-        if (nx < 0 || nx >= width || ny < 0 || ny >= height) continue;
-        if (maze[ny][nx] == 1) wallNbrs.push_back({nx, ny});
-        else                   roadNbrs.push_back({nx, ny});
+        if (nx >= 0 && nx < width && ny >= 0 && ny < height) {
+          validDirs.push_back(d);
+        }
       }
 
-      // 80% chance to step toward a wall (if any), 20% toward a road.
-      std::pair<int,int> next;
-      if (!wallNbrs.empty() && (rand() % 5 != 0))
-        next = wallNbrs[rand() % wallNbrs.size()];
-      else if (!roadNbrs.empty())
-        next = roadNbrs[rand() % roadNbrs.size()];
-      else if (!wallNbrs.empty())
-        next = wallNbrs[rand() % wallNbrs.size()];
-      else
-        continue; // fully surrounded by out-of-bounds (impossible in practice)
+      if (validDirs.empty()) continue;
 
-      cx = next.first; cy = next.second;
+      int chosenDir;
+      if (straightCount < minStraight && currentDir != -1) {
+        // Must continue straight if possible
+        if (cx + dxs[currentDir] >= 0 && cx + dxs[currentDir] < width &&
+            cy + dys[currentDir] >= 0 && cy + dys[currentDir] < height) {
+          chosenDir = currentDir;
+        } else {
+          // Can't go straight, pick random
+          chosenDir = validDirs[rand() % validDirs.size()];
+        }
+      } else {
+        // Free to turn: prefer uncleared cells
+        std::vector<int> wallDirs, roadDirs;
+        for (int d : validDirs) {
+          int nx = cx + dxs[d], ny = cy + dys[d];
+          if (maze[ny][nx] == 1) wallDirs.push_back(d);
+          else roadDirs.push_back(d);
+        }
+
+        if (!wallDirs.empty() && (rand() % 5 != 0))
+          chosenDir = wallDirs[rand() % wallDirs.size()];
+        else if (!roadDirs.empty())
+          chosenDir = roadDirs[rand() % roadDirs.size()];
+        else if (!wallDirs.empty())
+          chosenDir = wallDirs[rand() % wallDirs.size()];
+        else
+          continue;
+      }
+
+      cx += dxs[chosenDir];
+      cy += dys[chosenDir];
+
       if (maze[cy][cx] == 1) {
         maze[cy][cx] = 0;
         cleared++;
-        stepsSinceProgress = 0;
+      }
+
+      if (chosenDir == currentDir) {
+        straightCount++;
       } else {
-        stepsSinceProgress++;
+        currentDir = chosenDir;
+        straightCount = 1;
       }
     }
   }
